@@ -67,6 +67,7 @@
             sel: state.sel,
             speed: state.speed,
             panelOpen: state.panelOpen,
+            panelSize: state.panelSize,
             fish: fish.filter((f) => !f.leaving).map(lookOf),
           })
         );
@@ -98,6 +99,8 @@
     ),
     speed: (saved && saved.speed) || (reduceMotion ? 'slow' : 'medium'),
     panelOpen: saved && typeof saved.panelOpen === 'boolean' ? saved.panelOpen : true,
+    // Size of the controls panel as a fraction of the screen, per layout.
+    panelSize: Object.assign({ bottom: null, side: null }, saved && saved.panelSize),
   };
 
   let fish = [];
@@ -684,10 +687,91 @@
     }
   }
 
+  let lastCount = -1;
   function updateCounts() {
     const n = fish.filter((f) => !f.leaving).length;
     $('addFish').disabled = n >= MAX_FISH;
     $('removeFish').disabled = n === 0;
+    const badge = $('fishCount');
+    badge.textContent = n;
+    badge.setAttribute('aria-label', n === 1 ? '1 fish in the bowl' : n + ' fish in the bowl');
+    if (lastCount !== -1 && n !== lastCount) bump(badge);
+    lastCount = n;
+  }
+
+  /** Little "boing" so a press is obvious even after the finger lifts. */
+  function bump(el) {
+    el.classList.remove('bump');
+    void el.offsetWidth; // restart the animation
+    el.classList.add('bump');
+  }
+
+  // ---------- resizable divider ----------
+
+  const sideQuery = window.matchMedia('(orientation: landscape) and (max-height: 560px)');
+  const isSide = () => sideQuery.matches;
+
+  function applyPanelSize() {
+    const app = $('app');
+    const key = isSide() ? 'side' : 'bottom';
+    const frac = state.panelSize[key];
+    document.body.classList.toggle('side', isSide());
+    if (frac == null) {
+      app.style.removeProperty('--panel-size');
+      return;
+    }
+    const total = isSide() ? window.innerWidth : window.innerHeight;
+    app.style.setProperty('--panel-size', Math.round(clampPanel(frac * total)) + 'px');
+  }
+
+  function clampPanel(px) {
+    const total = isSide() ? window.innerWidth : window.innerHeight;
+    const minPanel = isSide() ? 200 : 110;
+    const minTank = isSide() ? 160 : 120;
+    return clamp(px, minPanel, Math.max(minPanel, total - minTank - 22));
+  }
+
+  function setupDivider() {
+    const divider = $('divider');
+    let dragging = false;
+
+    function moveTo(ev) {
+      const side = isSide();
+      const total = side ? window.innerWidth : window.innerHeight;
+      const pos = side ? ev.clientX : ev.clientY;
+      const px = clampPanel(total - pos - 11);
+      state.panelSize[side ? 'side' : 'bottom'] = px / total;
+      $('app').style.setProperty('--panel-size', Math.round(px) + 'px');
+    }
+
+    divider.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      dragging = true;
+      divider.setPointerCapture(ev.pointerId);
+      divider.classList.add('dragging');
+      document.body.classList.add('resizing');
+    });
+    divider.addEventListener('pointermove', (ev) => {
+      if (dragging) moveTo(ev);
+    });
+    const stop = () => {
+      if (!dragging) return;
+      dragging = false;
+      divider.classList.remove('dragging');
+      document.body.classList.remove('resizing');
+      save();
+    };
+    divider.addEventListener('pointerup', stop);
+    divider.addEventListener('pointercancel', stop);
+
+    // Double-tap the edge to go back to the normal size.
+    divider.addEventListener('dblclick', () => {
+      state.panelSize[isSide() ? 'side' : 'bottom'] = null;
+      applyPanelSize();
+      save();
+    });
+
+    window.addEventListener('resize', applyPanelSize);
   }
 
   function setPanel(open) {
@@ -732,8 +816,18 @@
     );
     makeSpeedButtons($('speeds'));
 
-    $('addFish').addEventListener('click', () => addFish(state.sel));
-    $('removeFish').addEventListener('click', removeFish);
+    $('addFish').addEventListener('click', (ev) => {
+      bump(ev.currentTarget);
+      addFish(state.sel);
+    });
+    $('removeFish').addEventListener('click', (ev) => {
+      bump(ev.currentTarget);
+      removeFish();
+    });
+    // Lets :active press styles work on iPhone.
+    document.addEventListener('touchstart', () => {}, { passive: true });
+    setupDivider();
+    applyPanelSize();
     $('hidePanel').addEventListener('click', () => setPanel(false));
     $('showPanel').addEventListener('click', () => setPanel(true));
 

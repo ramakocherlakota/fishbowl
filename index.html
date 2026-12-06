@@ -22,9 +22,14 @@
       <button id="showPanel" class="fab" aria-label="Show controls" title="Show controls">🎨</button>
     </div>
 
+    <div id="divider" role="separator" aria-label="Drag to resize the fish bowl" title="Drag to resize"><span></span></div>
+
     <section id="panel" aria-label="Make a fish">
       <div class="row top">
-        <canvas id="preview" aria-hidden="true"></canvas>
+        <div id="previewWrap">
+          <canvas id="preview" aria-hidden="true"></canvas>
+          <span id="fishCount" aria-live="polite" title="Fish in the bowl"></span>
+        </div>
         <div class="actions">
           <button id="addFish" class="big primary">＋ Add fish</button>
           <button id="removeFish" class="big">－ Fewer fish</button>

@@ -29,6 +29,7 @@ body {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
+  min-width: 0;
 }
 
 #tank {
@@ -44,18 +45,54 @@ body {
 
 #panel {
   flex: 0 0 auto;
-  max-height: 50%;
+  height: var(--panel-size, 45%);
+  min-width: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   background: #f7fbff;
-  border-top: 4px solid #bfe6f5;
   padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
   padding-left: calc(14px + env(safe-area-inset-left));
   padding-right: calc(14px + env(safe-area-inset-right));
 }
 
-body.watching #panel {
+body.watching #panel,
+body.watching #divider {
   display: none;
+}
+
+/* Draggable edge between the bowl and the controls. */
+#divider {
+  flex: 0 0 auto;
+  height: 22px;
+  background: #bfe6f5;
+  cursor: row-resize;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#divider span {
+  width: 56px;
+  height: 6px;
+  border-radius: 3px;
+  background: #6fa9c4;
+}
+
+#divider:hover span,
+#divider.dragging span {
+  background: #1982c4;
+}
+
+body.resizing,
+body.resizing * {
+  cursor: row-resize !important;
+}
+
+body.resizing.side,
+body.resizing.side * {
+  cursor: col-resize !important;
 }
 
 .row {
@@ -68,16 +105,44 @@ body.watching #panel {
   gap: 12px;
 }
 
-#preview {
+#previewWrap {
+  position: relative;
   flex: 0 0 auto;
+}
+
+#preview {
+  display: block;
   width: 120px;
   height: 80px;
   border-radius: 16px;
   background: linear-gradient(#8fdcf0, #3aa3d0);
 }
 
+/* How many fish are in the bowl. */
+#fishCount {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  min-width: 34px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 15px;
+  background: #1d2433;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 30px;
+  text-align: center;
+  border: 2px solid #f7fbff;
+}
+
+#fishCount.bump {
+  animation: bump 0.35s ease-out;
+}
+
 .actions {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -97,6 +162,27 @@ button:disabled {
   cursor: default;
 }
 
+/* Press feedback for every button. */
+button {
+  transition: transform 0.08s ease-out, filter 0.08s ease-out;
+}
+
+button:not(:disabled):active,
+button.pressed {
+  transform: scale(0.93);
+  filter: brightness(0.9);
+}
+
+button.bump {
+  animation: bump 0.35s ease-out;
+}
+
+@keyframes bump {
+  0% { transform: scale(0.9); }
+  50% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}
+
 button:focus-visible {
   outline: 3px solid #1982c4;
   outline-offset: 2px;
@@ -104,6 +190,10 @@ button:focus-visible {
 
 .big {
   min-height: 44px;
+  padding: 0 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   border-radius: 14px;
   font-size: 18px;
   font-weight: 600;
@@ -159,14 +249,9 @@ button:focus-visible {
 
 .choices {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  overflow-x: auto;
   padding: 3px 3px 6px;
-  scrollbar-width: none;
-}
-
-.choices::-webkit-scrollbar {
-  display: none;
 }
 
 .look {
@@ -255,11 +340,19 @@ body.watching .fab {
   }
 
   #panel {
-    width: 340px;
-    max-height: none;
+    width: var(--panel-size, 340px);
     height: 100%;
-    border-top: none;
-    border-left: 4px solid #bfe6f5;
     padding-top: calc(10px + env(safe-area-inset-top));
+  }
+
+  #divider {
+    width: 22px;
+    height: auto;
+    cursor: col-resize;
+  }
+
+  #divider span {
+    width: 6px;
+    height: 56px;
   }
 }
