@@ -35,3 +35,7 @@ Then open http://localhost:8000.
 - `js/creatures.js`: drawing for fish shapes and patterns
 - `js/app.js`: the tank, movement, food, bubbles, controls and saving
 - `sw.js`, `manifest.webmanifest`, `icons/`: offline support and home-screen app
+
+## License
+
+[CC BY-NC-SA 4.0](LICENSE): free to copy, share and change with credit, but not to sell or use commercially. Changed versions must use the same license.
