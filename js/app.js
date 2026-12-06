@@ -27,6 +27,14 @@
     { id: 'fast', value: 1.4, icon: '🐇', label: 'Fast' },
   ];
 
+  const SIZES = [
+    { id: 'small', label: 'Small', value: 0.65 },
+    { id: 'medium', label: 'Medium', value: 0.95 },
+    { id: 'large', label: 'Large', value: 1.3 },
+  ];
+  const sizeValue = (id) => (SIZES.find((z) => z.id === id) || SIZES[1]).value;
+  const LARGEST = SIZES[SIZES.length - 1].value;
+
   const MAX_FISH = 24;
   const STORE_KEY = 'fishbowl.v1';
 
@@ -85,7 +93,7 @@
       color1: f.color1,
       color2: f.color2,
       seed: f.seed,
-      sizeF: f.sizeF,
+      sizeF: f.targetSizeF || f.sizeF,
     };
   }
 
@@ -94,7 +102,7 @@
   const saved = load();
   const state = {
     sel: Object.assign(
-      { kind: 'fish', shape: 'classic', pattern: 'stripes', color1: '#ff924c', color2: '#ffffff' },
+      { kind: 'fish', shape: 'classic', pattern: 'stripes', color1: '#ff924c', color2: '#ffffff', size: 'medium' },
       saved && saved.sel
     ),
     speed: (saved && saved.speed) || (reduceMotion ? 'slow' : 'medium'),
@@ -159,7 +167,7 @@
     if (fish.filter((f) => !f.leaving).length >= MAX_FISH) return;
     const dir = Math.random() < 0.5 ? -1 : 1;
     const size = baseSize * 1.2;
-    const f = makeFish(Object.assign({}, look, { seed: 0, sizeF: 0 }), {
+    const f = makeFish(Object.assign({}, look, { seed: 0, sizeF: sizeValue(look.size) }), {
       dir,
       x: dir > 0 ? -size * 1.4 : W + size * 1.4,
       y: rand(zoneTop(), zoneBottom()),
@@ -190,6 +198,7 @@
     f.pattern = s.pattern;
     f.color1 = s.color1;
     f.color2 = s.color2;
+    f.targetSizeF = sizeValue(s.size); // grows or shrinks smoothly
     f.happy = 1;
     puff(f.x, f.y, 6);
     save();
@@ -208,6 +217,11 @@
     }
     f.wanderY = clamp(f.wanderY, zoneTop(), zoneBottom());
     ty = clamp((f.wanderY - f.y) * 0.5, -sp * 0.35, sp * 0.35);
+
+    if (f.targetSizeF && f.sizeF !== f.targetSizeF) {
+      f.sizeF += (f.targetSizeF - f.sizeF) * Math.min(1, dt * 3);
+      if (Math.abs(f.targetSizeF - f.sizeF) < 0.005) f.sizeF = f.targetSizeF;
+    }
 
     f.full = Math.max(0, f.full - dt);
     f.happy = Math.max(0, f.happy - dt * 0.8);
@@ -589,21 +603,21 @@
     return { w: r.width, h: r.height };
   }
 
-  function drawMini(cv, look, wag) {
+  function drawMini(cv, look, wag, fit) {
     const { w, h } = sizeMini(cv);
     const c = cv.getContext('2d');
     c.setTransform(DPR, 0, 0, DPR, 0, 0);
     c.clearRect(0, 0, w, h);
     const e = C.extent(look);
     const total = e.front + e.back;
-    const scale = Math.min((w * 0.86) / total, (h * 0.86) / (e.halfHeight * 2));
+    const scale = Math.min((w * 0.86) / total, (h * 0.86) / (e.halfHeight * 2)) * (fit || 1);
     const cx = w / 2 + ((e.back - e.front) / 2) * scale;
     C.draw(c, look, cx, h / 2, scale, { facing: 1, wag: wag || 0, tilt: 0 });
   }
 
   function drawPreview() {
     if (!state.panelOpen) return;
-    drawMini(previewCanvas, Object.assign({ seed: 12345 }, state.sel), clock * 4);
+    drawMini(previewCanvas, Object.assign({ seed: 12345 }, state.sel), clock * 4, sizeValue(state.sel.size) / LARGEST);
   }
 
   function makeSwatches(container, key) {
@@ -676,6 +690,7 @@
     markSelected($('color2'), s.color2);
     markSelected($('patterns'), s.pattern);
     markSelected($('shapes'), s.shape);
+    markSelected($('sizes'), s.size);
     markSelected($('speeds'), state.speed);
     $('color2Group').classList.toggle('dim', s.pattern === 'plain');
 
@@ -684,6 +699,9 @@
     }
     for (const b of $('shapes').children) {
       drawMini(b.querySelector('canvas'), Object.assign({}, s, { shape: b.dataset.value, seed: 12345 }));
+    }
+    for (const b of $('sizes').children) {
+      drawMini(b.querySelector('canvas'), Object.assign({}, s, { seed: 12345 }), 0, sizeValue(b.dataset.value) / LARGEST);
     }
   }
 
@@ -814,6 +832,7 @@
       Object.entries(C.KINDS.fish.shapes).map(([id, s]) => ({ id, label: s.label })),
       'shape'
     );
+    makeLookButtons($('sizes'), SIZES, 'size');
     makeSpeedButtons($('speeds'));
 
     $('addFish').addEventListener('click', (ev) => {
