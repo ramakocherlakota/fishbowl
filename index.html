@@ -18,25 +18,30 @@
 <body>
   <main id="app">
     <div id="tankWrap">
-      <canvas id="tank" role="img" aria-label="Fish tank. Tap the water to feed the fish. Tap a fish to paint it."></canvas>
+      <canvas id="tank" role="img" aria-label="Fish tank. Tap the water to drop food. Tap an animal to paint it."></canvas>
       <button id="showPanel" class="fab" aria-label="Show controls" title="Show controls">🎨</button>
     </div>
 
     <div id="divider" role="separator" aria-label="Drag to resize the fish bowl" title="Drag to resize"><span></span></div>
 
-    <section id="panel" aria-label="Make a fish">
+    <section id="panel" aria-label="Make an animal">
       <div class="row top">
         <div id="previewWrap">
           <canvas id="preview" aria-hidden="true"></canvas>
-          <span id="fishCount" aria-live="polite" title="Fish in the bowl"></span>
+          <span id="fishCount" aria-live="polite" title="Animals in the bowl"></span>
         </div>
         <div class="actions">
           <button id="addFish" class="big primary">＋ Add fish</button>
-          <button id="removeFish" class="big">－ Fewer fish</button>
+          <button id="removeFish" class="big">－ Remove one</button>
         </div>
       </div>
 
-      <p class="hint">Tap the water to feed the fish. Tap a fish to paint it.</p>
+      <p class="hint">Tap the water to drop food. Tap an animal to paint it.</p>
+
+      <div class="group">
+        <h2>Animal</h2>
+        <div class="choices" id="kinds"></div>
+      </div>
 
       <div class="group">
         <h2>Color</h2>

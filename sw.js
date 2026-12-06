@@ -1,6 +1,6 @@
 // Offline support. Network first (so updates show up right away),
 // falling back to the cached copy when there is no connection.
-const CACHE = 'fishbowl-v2';
+const CACHE = 'fishbowl-v3';
 const ASSETS = [
   './',
   'index.html',

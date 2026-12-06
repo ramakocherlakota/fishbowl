@@ -24,9 +24,9 @@ Then open http://localhost:8000.
 2. In the repo: **Settings → Pages → Build and deployment → Deploy from a branch**, then choose `main` / `(root)`.
 3. The site is served at `https://<username>.github.io/fishbowl/`.
 
-## Adding other animals (v2)
+## Adding more animals
 
-`js/creatures.js` has a `KINDS` registry. Each kind provides `shapes`, a `draw(ctx, creature, pose)` function that draws in unit coordinates facing right, and an `extent()` function. The tank, tapping, painting and panel code work with any kind.
+`js/creatures.js` has a `KINDS` registry with fish, turtles and jellyfish. Each kind provides `shapes`, a `draw(ctx, creature, pose)` function that draws in unit coordinates facing right, an `extent()` function, and movement hints (`speed`, `wagRate`, `flips`, `drifts`).
 
 ## Files
 

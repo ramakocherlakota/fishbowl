@@ -45,6 +45,8 @@
     { shape: 'slim', pattern: 'plain', color1: '#2ec4b6', color2: '#ffffff' },
     { shape: 'classic', pattern: 'rainbow', color1: '#ffffff', color2: '#6a4c93' },
     { shape: 'round', pattern: 'scales', color1: '#8ac926', color2: '#2b2d42' },
+    { kind: 'turtle', shape: 'sea', pattern: 'scales', color1: '#8ac926', color2: '#ffca3a' },
+    { kind: 'jellyfish', shape: 'bell', pattern: 'fade', color1: '#ff70a6', color2: '#b388eb' },
   ];
 
   const reduceMotion =
@@ -110,6 +112,12 @@
     // Size of the controls panel as a fraction of the screen, per layout.
     panelSize: Object.assign({ bottom: null, side: null }, saved && saved.panelSize),
   };
+
+  // Make sure the saved animal and shape still exist.
+  if (!C.KINDS[state.sel.kind]) state.sel.kind = 'fish';
+  if (!C.KINDS[state.sel.kind].shapes[state.sel.shape]) {
+    state.sel.shape = Object.keys(C.KINDS[state.sel.kind].shapes)[0];
+  }
 
   let fish = [];
   const bubbles = [];
@@ -194,6 +202,7 @@
 
   function paintFish(f) {
     const s = state.sel;
+    f.kind = s.kind;
     f.shape = s.shape;
     f.pattern = s.pattern;
     f.color1 = s.color1;
@@ -205,8 +214,9 @@
   }
 
   function updateFish(f, dt) {
+    const kind = C.kindInfo(f);
     const size = baseSize * f.sizeF;
-    const sp = baseSize * 0.9 * speedValue() * f.cruise;
+    const sp = baseSize * 0.9 * speedValue() * f.cruise * kind.speed;
     let tx = f.dir * sp;
     let ty;
 
@@ -217,6 +227,11 @@
     }
     f.wanderY = clamp(f.wanderY, zoneTop(), zoneBottom());
     ty = clamp((f.wanderY - f.y) * 0.5, -sp * 0.35, sp * 0.35);
+    if (kind.drifts) {
+      // Jellyfish: a push upward with each pulse, then sink gently.
+      const pulse = Math.max(0, Math.sin(f.phase));
+      ty = ty * 0.6 - pulse * sp * 1.6 + sp * 0.35;
+    }
 
     if (f.targetSizeF && f.sizeF !== f.targetSizeF) {
       f.sizeF += (f.targetSizeF - f.sizeF) * Math.min(1, dt * 3);
@@ -241,7 +256,7 @@
     }
 
     if (target) {
-      const noseX = f.x + Math.sign(f.facing) * size * 0.45;
+      const noseX = kind.flips ? f.x + Math.sign(f.facing) * size * 0.45 : f.x;
       const dx = target.x - noseX;
       const dy = target.y - f.y;
       const d = Math.hypot(dx, dy) || 1;
@@ -273,15 +288,19 @@
     const wantFacing = f.vx >= 0 ? 1 : -1;
     if (Math.abs(f.vx) > sp * 0.08) f.facing += (wantFacing - f.facing) * Math.min(1, dt * 4);
 
-    f.phase += dt * (3 + (Math.abs(f.vx) / size) * 4 + f.happy * 10);
+    f.phase += dt * (3 + (Math.abs(f.vx) / size) * 4 + f.happy * 10) * kind.wagRate;
 
     // An occasional little bubble.
-    if (Math.random() < dt * 0.12) {
+    if (kind.flips && Math.random() < dt * 0.12) {
       bubbles.push(newBubble(f.x + Math.sign(f.facing) * size * 0.5, f.y - size * 0.05, rand(2, 4)));
     }
   }
 
   function poseOf(f) {
+    if (!C.kindInfo(f).flips) {
+      const lean = clamp(f.vx / (baseSize * 0.6), -1, 1) * 0.18;
+      return { facing: 1, wag: f.phase, tilt: lean + Math.sin(f.phase * 3) * f.happy * 0.2 };
+    }
     const s = Math.sign(f.facing) || 1;
     const tilt = clamp(Math.atan2(f.vy, Math.abs(f.vx) + 1) * 0.7, -0.4, 0.4) * s;
     return { facing: f.facing, wag: f.phase, tilt: tilt + Math.sin(f.phase * 0.5) * f.happy * 0.25 };
@@ -571,9 +590,11 @@
       if (f.leaving) continue;
       const size = fishSize(f);
       const e = C.extent(f);
-      const nx = (px - f.x) / (size * (e.bodyHalfLen + 0.2));
-      const ny = (py - f.y) / (size * (e.bodyHalfHeight + 0.2));
-      if (nx * nx + ny * ny <= 1 || Math.hypot(px - f.x, py - f.y) < 30) return f;
+      const b = e.body;
+      const cy = f.y + b.cy * size;
+      const nx = (px - f.x) / (size * (b.hx + 0.2));
+      const ny = (py - cy) / (size * (b.hy + 0.2));
+      if (nx * nx + ny * ny <= 1 || Math.hypot(px - f.x, py - cy) < 30) return f;
     }
     return null;
   }
@@ -610,9 +631,10 @@
     c.clearRect(0, 0, w, h);
     const e = C.extent(look);
     const total = e.front + e.back;
-    const scale = Math.min((w * 0.86) / total, (h * 0.86) / (e.halfHeight * 2)) * (fit || 1);
+    const scale = Math.min((w * 0.86) / total, (h * 0.86) / (e.top + e.bottom)) * (fit || 1);
     const cx = w / 2 + ((e.back - e.front) / 2) * scale;
-    C.draw(c, look, cx, h / 2, scale, { facing: 1, wag: wag || 0, tilt: 0 });
+    const cy = h / 2 + ((e.top - e.bottom) / 2) * scale;
+    C.draw(c, look, cx, cy, scale, { facing: 1, wag: wag || 0, tilt: 0 });
   }
 
   function drawPreview() {
@@ -638,7 +660,7 @@
     }
   }
 
-  function makeLookButtons(container, items, key) {
+  function makeLookButtons(container, items, key, onPick) {
     container.innerHTML = '';
     for (const item of items) {
       const b = document.createElement('button');
@@ -651,11 +673,25 @@
       b.append(cv, label);
       b.addEventListener('click', () => {
         state.sel[key] = item.id;
+        if (onPick) onPick(item.id);
         refreshControls();
         save();
       });
       container.appendChild(b);
     }
+  }
+
+  const shapesOf = (kind) =>
+    Object.entries(C.KINDS[kind].shapes).map(([id, sh]) => ({ id, label: sh.label }));
+
+  function buildShapeButtons() {
+    makeLookButtons($('shapes'), shapesOf(state.sel.kind), 'shape');
+  }
+
+  function pickKind(kind) {
+    // Each animal has its own shapes; start with its first one.
+    if (!C.KINDS[kind].shapes[state.sel.shape]) state.sel.shape = shapesOf(kind)[0].id;
+    buildShapeButtons();
   }
 
   function makeSpeedButtons(container) {
@@ -689,10 +725,20 @@
     markSelected($('color1'), s.color1);
     markSelected($('color2'), s.color2);
     markSelected($('patterns'), s.pattern);
+    markSelected($('kinds'), s.kind);
     markSelected($('shapes'), s.shape);
     markSelected($('sizes'), s.size);
     markSelected($('speeds'), state.speed);
     $('color2Group').classList.toggle('dim', s.pattern === 'plain');
+
+    for (const b of $('kinds').children) {
+      const k = b.dataset.value;
+      const shape = k === s.kind ? s.shape : shapesOf(k)[0].id;
+      drawMini(b.querySelector('canvas'), Object.assign({}, s, { kind: k, shape, seed: 12345 }));
+    }
+    const kindLabel = C.KINDS[s.kind].label.toLowerCase();
+    $('addFish').textContent = '＋ Add ' + kindLabel;
+    $('addFish').setAttribute('aria-label', 'Add a ' + kindLabel);
 
     for (const b of $('patterns').children) {
       drawMini(b.querySelector('canvas'), Object.assign({}, s, { pattern: b.dataset.value, seed: 12345 }));
@@ -712,7 +758,7 @@
     $('removeFish').disabled = n === 0;
     const badge = $('fishCount');
     badge.textContent = n;
-    badge.setAttribute('aria-label', n === 1 ? '1 fish in the bowl' : n + ' fish in the bowl');
+    badge.setAttribute('aria-label', n === 1 ? '1 animal in the bowl' : n + ' animals in the bowl');
     if (lastCount !== -1 && n !== lastCount) bump(badge);
     lastCount = n;
   }
@@ -828,10 +874,12 @@
     makeSwatches($('color2'), 'color2');
     makeLookButtons($('patterns'), C.PATTERNS, 'pattern');
     makeLookButtons(
-      $('shapes'),
-      Object.entries(C.KINDS.fish.shapes).map(([id, s]) => ({ id, label: s.label })),
-      'shape'
+      $('kinds'),
+      Object.entries(C.KINDS).map(([id, k]) => ({ id, label: k.label })),
+      'kind',
+      pickKind
     );
+    buildShapeButtons();
     makeLookButtons($('sizes'), SIZES, 'size');
     makeSpeedButtons($('speeds'));
 
