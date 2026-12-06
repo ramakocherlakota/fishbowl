@@ -51,7 +51,7 @@ body {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   background: #f7fbff;
-  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  padding: 0 14px calc(10px + env(safe-area-inset-bottom));
   padding-left: calc(14px + env(safe-area-inset-left));
   padding-right: calc(14px + env(safe-area-inset-right));
 }
@@ -101,8 +101,16 @@ body.resizing.side * {
   gap: 10px;
 }
 
+/* The sample fish and Add/Remove stay pinned at the top while scrolling. */
 .row.top {
   gap: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 -14px;
+  padding: 10px 14px 10px;
+  background: #f7fbff;
+  box-shadow: 0 6px 8px -6px rgba(29, 36, 51, 0.18);
 }
 
 #previewWrap {
@@ -143,9 +151,10 @@ body.resizing.side * {
 .actions {
   flex: 1;
   min-width: 0;
+  max-width: 200px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 button {
@@ -189,13 +198,13 @@ button:focus-visible {
 }
 
 .big {
-  min-height: 44px;
-  padding: 0 8px;
+  min-height: 36px;
+  padding: 0 10px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  border-radius: 14px;
-  font-size: 18px;
+  border-radius: 12px;
+  font-size: 16px;
   font-weight: 600;
   background: #e3f2fa;
   border: 2px solid #bfe6f5;
@@ -342,6 +351,9 @@ body.watching .fab {
   #panel {
     width: var(--panel-size, 340px);
     height: 100%;
+  }
+
+  .row.top {
     padding-top: calc(10px + env(safe-area-inset-top));
   }
 
