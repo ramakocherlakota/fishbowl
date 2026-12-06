@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Fishbowl</title>
+  <meta name="description" content="A calm fish tank. Make your own fish and watch them swim.">
+  <meta name="theme-color" content="#2a93c4">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Fishbowl">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main id="app">
+    <div id="tankWrap">
+      <canvas id="tank" role="img" aria-label="Fish tank. Tap the water to feed the fish. Tap a fish to paint it."></canvas>
+      <button id="showPanel" class="fab" aria-label="Show controls" title="Show controls">🎨</button>
+    </div>
+
+    <section id="panel" aria-label="Make a fish">
+      <div class="row top">
+        <canvas id="preview" aria-hidden="true"></canvas>
+        <div class="actions">
+          <button id="addFish" class="big primary">＋ Add fish</button>
+          <button id="removeFish" class="big">－ Fewer fish</button>
+        </div>
+      </div>
+
+      <p class="hint">Tap the water to feed the fish. Tap a fish to paint it.</p>
+
+      <div class="group">
+        <h2>Color</h2>
+        <div class="swatches" id="color1"></div>
+      </div>
+
+      <div class="group">
+        <h2>Pattern</h2>
+        <div class="choices" id="patterns"></div>
+      </div>
+
+      <div class="group" id="color2Group">
+        <h2>Pattern color</h2>
+        <div class="swatches" id="color2"></div>
+      </div>
+
+      <div class="group">
+        <h2>Shape</h2>
+        <div class="choices" id="shapes"></div>
+      </div>
+
+      <div class="row bottom">
+        <div class="speeds" id="speeds" aria-label="Swimming speed"></div>
+        <button id="fullscreen" class="small" aria-label="Full screen" title="Full screen">⛶</button>
+        <button id="hidePanel" class="small" aria-label="Just watch" title="Hide controls">Just watch ▾</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/creatures.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
