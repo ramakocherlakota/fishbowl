@@ -78,6 +78,7 @@
             speed: state.speed,
             panelOpen: state.panelOpen,
             panelSize: state.panelSize,
+            sound: state.sound,
             fish: fish.filter((f) => !f.leaving).map(lookOf),
           })
         );
@@ -111,7 +112,82 @@
     panelOpen: saved && typeof saved.panelOpen === 'boolean' ? saved.panelOpen : true,
     // Size of the controls panel as a fraction of the screen, per layout.
     panelSize: Object.assign({ bottom: null, side: null }, saved && saved.panelSize),
+    sound: !!(saved && saved.sound === true), // off unless turned on
   };
+
+  // ---------- gentle bubble sounds (off by default) ----------
+
+  const Sound = (() => {
+    let ac = null;
+    let lastAmbient = -10;
+    let lastNom = -10;
+    function audio() {
+      if (!state.sound || document.visibilityState !== 'visible') return null;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!ac) ac = new AC();
+      if (ac.state === 'suspended') ac.resume();
+      return ac;
+    }
+    /** One soft "bloop": a quick rise in pitch, like a bubble popping up. */
+    function bloop(freq, start, vol, rise) {
+      const a = audio();
+      if (!a) return;
+      const t0 = a.currentTime + start;
+      const o = a.createOscillator();
+      const g = a.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(freq, t0);
+      o.frequency.exponentialRampToValueAtTime(freq * (rise || 2.2), t0 + 0.07);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.13);
+      o.connect(g);
+      g.connect(a.destination);
+      o.start(t0);
+      o.stop(t0 + 0.18);
+    }
+    const now = () => (ac ? ac.currentTime : performance.now() / 1000);
+    return {
+      // Now and then, from the bubbles rising in the tank.
+      ambient() {
+        if (now() - lastAmbient < 2.5) return;
+        lastAmbient = now();
+        const n = 1 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < n; i++) bloop(rand(380, 700), i * rand(0.09, 0.16), 0.03);
+      },
+      food() {
+        bloop(220, 0, 0.05, 1.8);
+        bloop(rand(500, 650), 0.12, 0.025);
+        bloop(rand(650, 800), 0.22, 0.02);
+      },
+      nom() {
+        if (now() - lastNom < 0.35) return;
+        lastNom = now();
+        bloop(rand(800, 950), 0, 0.022, 1.5);
+      },
+      paint() {
+        bloop(440, 0, 0.04);
+        bloop(554, 0.1, 0.04);
+        bloop(659, 0.2, 0.04);
+      },
+      add() {
+        bloop(330, 0, 0.05);
+        bloop(440, 0.09, 0.045);
+        bloop(587, 0.18, 0.04);
+        bloop(784, 0.27, 0.035);
+      },
+      remove() {
+        bloop(587, 0, 0.04, 1.6);
+        bloop(392, 0.14, 0.04, 1.6);
+      },
+      on() {
+        bloop(523, 0, 0.045);
+        bloop(659, 0.12, 0.045);
+        bloop(784, 0.24, 0.045);
+      },
+    };
+  })();
 
   // Make sure the saved animal and shape still exist.
   if (!C.KINDS[state.sel.kind]) state.sel.kind = 'fish';
@@ -266,6 +342,7 @@
       if (Math.abs(dx) > size * 0.25) f.dir = Math.sign(dx);
       if (d < size * 0.3) {
         target.eaten = true;
+        Sound.nom();
         f.full = rand(2.5, 5);
         f.happy = Math.max(f.happy, 0.6);
         puff(target.x, target.y, 2);
@@ -488,6 +565,7 @@
       if (e.t <= 0) {
         bubbles.push(newBubble(e.x + rand(-4, 4), sandTop - 4, rand(2, 5)));
         e.t = rand(0.5, 1.8);
+        if (Math.random() < 0.3) Sound.ambient();
       }
     }
     for (const b of bubbles) {
@@ -605,8 +683,13 @@
     const x = ev.clientX - r.left;
     const y = ev.clientY - r.top;
     const f = hitFish(x, y);
-    if (f) paintFish(f);
-    else dropFood(x, Math.min(y, sandTop - 5));
+    if (f) {
+      paintFish(f);
+      Sound.paint();
+    } else {
+      dropFood(x, Math.min(y, sandTop - 5));
+      Sound.food();
+    }
   });
 
   // ---------- controls ----------
@@ -729,6 +812,9 @@
     markSelected($('shapes'), s.shape);
     markSelected($('sizes'), s.size);
     markSelected($('speeds'), state.speed);
+    const soundBtn = $('sound');
+    soundBtn.textContent = state.sound ? '🔈 Sound on' : '🔇 Sound off';
+    soundBtn.setAttribute('aria-pressed', state.sound ? 'true' : 'false');
     $('color2Group').classList.toggle('dim', s.pattern === 'plain');
 
     for (const b of $('kinds').children) {
@@ -885,10 +971,13 @@
 
     $('addFish').addEventListener('click', (ev) => {
       bump(ev.currentTarget);
+      const before = fish.length;
       addFish(state.sel);
+      if (fish.length > before) Sound.add();
     });
     $('removeFish').addEventListener('click', (ev) => {
       bump(ev.currentTarget);
+      if (fish.some((f) => !f.leaving)) Sound.remove();
       removeFish();
     });
     // Lets :active press styles work on iPhone.
@@ -896,6 +985,13 @@
     setupDivider();
     applyPanelSize();
     $('hidePanel').addEventListener('click', () => setPanel(false));
+    $('sound').addEventListener('click', (ev) => {
+      bump(ev.currentTarget);
+      state.sound = !state.sound;
+      if (state.sound) Sound.on();
+      refreshControls();
+      save();
+    });
     $('showPanel').addEventListener('click', () => setPanel(true));
 
     const fsBtn = $('fullscreen');
