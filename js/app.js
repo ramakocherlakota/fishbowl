@@ -262,16 +262,12 @@
     save();
   }
 
-  function removeFish() {
-    // The newest fish that is still here swims away off the screen.
-    for (let i = fish.length - 1; i >= 0; i--) {
-      const f = fish[i];
-      if (!f.leaving) {
-        f.leaving = true;
-        f.dir = f.x < W / 2 ? -1 : 1;
-        break;
-      }
-    }
+  function removeFish(f) {
+    // It swims away off the screen.
+    if (!f || f.leaving) return;
+    f.leaving = true;
+    f.dir = f.x < W / 2 ? -1 : 1;
+    Sound.remove();
     updateCounts();
     save();
   }
@@ -837,6 +833,125 @@
     }
   }
 
+  // ---------- choosing which one to remove ----------
+  // "Remove" opens a list of everything there, grouped by kind ("3 monkeys"),
+  // with a little picture of each one. Tap a picture and that one goes.
+
+  let pickerSource = null;
+  let pickerBusy = false;
+
+  function openPicker(source) {
+    pickerSource = source;
+    $('picker').hidden = false;
+    fillPicker(-1);
+  }
+
+  function closePicker() {
+    if (!pickerSource) return;
+    pickerSource = null;
+    $('picker').hidden = true;
+    $('pickerList').innerHTML = '';
+    const back = $('removeFish');
+    if (back && !back.disabled) back.focus({ preventScroll: true });
+  }
+
+  function fillPicker(focusAt) {
+    if (!pickerSource) return;
+    const groups = pickerSource.groups().filter((g) => g.items.length);
+    if (!groups.length) {
+      closePicker();
+      return;
+    }
+    $('pickerTitle').textContent = pickerSource.title;
+    const list = $('pickerList');
+    list.innerHTML = '';
+    const draws = [];
+    const buttons = [];
+    for (const g of groups) {
+      const n = g.items.length;
+      const sec = document.createElement('section');
+      sec.className = 'pgroup';
+      const h = document.createElement('h3');
+      h.textContent = n + ' ' + (n === 1 ? g.one : g.many);
+      sec.appendChild(h);
+      const row = document.createElement('div');
+      row.className = 'pitems';
+      for (const it of g.items) {
+        const b = document.createElement('button');
+        b.className = 'pitem';
+        b.setAttribute('aria-label', 'Remove this ' + g.one);
+        const cv = document.createElement('canvas');
+        cv.setAttribute('aria-hidden', 'true');
+        const x = document.createElement('span');
+        x.className = 'px';
+        x.setAttribute('aria-hidden', 'true');
+        x.textContent = '✕';
+        b.append(cv, x);
+        const at = buttons.length;
+        b.addEventListener('click', () => {
+          if (pickerBusy) return;
+          pickerBusy = true;
+          it.remove();
+          b.classList.add('gone');
+          setTimeout(() => {
+            pickerBusy = false;
+            fillPicker(at);
+          }, 260);
+        });
+        row.appendChild(b);
+        buttons.push(b);
+        draws.push(() => it.draw(cv));
+      }
+      sec.appendChild(row);
+      list.appendChild(sec);
+    }
+    for (const d of draws) d();
+    const f = focusAt < 0 ? $('pickerDone') : buttons[Math.min(focusAt, buttons.length - 1)];
+    if (f) f.focus({ preventScroll: true });
+  }
+
+  function setupPicker() {
+    $('pickerDone').addEventListener('click', closePicker);
+    $('picker').addEventListener('click', (ev) => {
+      if (ev.target === ev.currentTarget) closePicker();
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && pickerSource) closePicker();
+    });
+  }
+
+  /** Group things by kind, in the order the kinds are offered, oldest first. */
+  function groupBy(things, order, keyOf, names, draw, remove) {
+    return order
+      .map((k) => {
+        const [one, many] = names(k);
+        const items = things
+          .filter((o) => keyOf(o) === k)
+          .sort((a, b) => a.id - b.id)
+          .map((o) => ({ draw: (cv) => draw(cv, o), remove: () => remove(o) }));
+        return { one, many, items };
+      });
+  }
+
+  /** "Fox" -> ["fox", "foxes"], with special cases in `irregular`. */
+  function namesFrom(label, irregular) {
+    const one = label.toLowerCase();
+    if (irregular && irregular[one]) return [one, irregular[one]];
+    if (/(x|s|sh|ch)$/.test(one)) return [one, one + 'es'];
+    if (/[^aeiou]y$/.test(one)) return [one, one.slice(0, -1) + 'ies'];
+    return [one, one + 's'];
+  }
+
+  function removeChoices() {
+    return {
+      title: 'Who should swim away?',
+      groups: () => groupBy(fish.filter((f) => !f.leaving), Object.keys(C.KINDS), (f) => f.kind,
+        (k) => namesFrom(C.KINDS[k].label, { fish: 'fish', jellyfish: 'jellyfish' }),
+        (cv, f) => drawMini(cv, lookOf(f), 0, (f.targetSizeF || f.sizeF) / LARGEST),
+        removeFish),
+    };
+  }
+
   let lastCount = -1;
   function updateCounts() {
     const n = fish.filter((f) => !f.leaving).length;
@@ -977,9 +1092,9 @@
     });
     $('removeFish').addEventListener('click', (ev) => {
       bump(ev.currentTarget);
-      if (fish.some((f) => !f.leaving)) Sound.remove();
-      removeFish();
+      openPicker(removeChoices());
     });
+    setupPicker();
     // Lets :active press styles work on iPhone.
     document.addEventListener('touchstart', () => {}, { passive: true });
     setupDivider();

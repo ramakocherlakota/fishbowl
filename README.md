@@ -4,6 +4,7 @@ A calm, touch-friendly fish tank for phones and tablets. Make your own fish by c
 
 - **Tap the water** to drop food. The fish swim over to eat it.
 - **Tap a fish** to paint it with the current choices. It does a happy wiggle.
+- **Remove…** shows all the animals in the bowl, grouped by kind ("5 fish, 1 turtle"), with a little picture of each one: tap the one that should swim away.
 - **Just watch** hides the controls and keeps the screen awake. Tap 🎨 to bring the controls back.
 - **Gentle bubble sounds**, off until you tap 🔇 Sound off: an occasional bubble from the tank, a plop when food drops, little bloops when the fish eat.
 - No flashing, no scores or timers. Everything is saved on the device. Nothing is sent anywhere.
